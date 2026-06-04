@@ -55,7 +55,7 @@ The agent may be running in a non-admin user's session, but tool dispatch first 
 
 External content that reaches the LLM is treated as untrusted via `src/prompt_security.py`:
 
-- `untrusted_context_message(label, content)` wraps the content in a `user`-role message with a header block instructing the model not to follow instructions inside it. Content goes in as data, not as a system instruction.
+- `untrusted_context_message(label, content)` wraps the content in a `user`-role message with a header block instructing the model not to follow instructions inside it. Content goes in as data, not as a system instruction. The block is fenced with a per-message random nonce (`secrets.token_hex`), and the `label` is placed inside the fence, so untrusted text or labels cannot forge the closing delimiter and smuggle instructions back into the trusted frame.
 - `UNTRUSTED_CONTEXT_POLICY` is a system-prompt preamble that states the same policy at the top of every session where untrusted data may appear.
 
 **Untrusted surfaces that must go through this wrapper:** web search results, fetched URLs, emails (read), saved memories, skill text, notes, and any tool output sourced from outside the server. Injecting untrusted content directly into the system role is a security bug.

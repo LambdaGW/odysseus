@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from typing import Any, Dict
 
 
@@ -24,16 +25,26 @@ UNTRUSTED_CONTEXT_HEADER = (
 
 
 def untrusted_context_message(label: str, content: Any) -> Dict[str, Any]:
-    """Return an LLM message that keeps retrieved/source text out of system role."""
+    """Return an LLM message that keeps retrieved/source text out of system role.
+
+    Both the source text and the ``label`` are untrusted (web pages, emails,
+    RAG documents, saved memories, user-editable skills, fetched URLs, ...).
+    The block is fenced with a per-message random nonce so embedded text cannot
+    forge the closing delimiter and smuggle instructions back into the trusted
+    frame, and the label is placed *inside* the fence for the same reason.
+    """
     text = "" if content is None else str(content)
+    nonce = secrets.token_hex(8)
+    open_fence = f"<<<UNTRUSTED_SOURCE_DATA {nonce}>>>"
+    close_fence = f"<<<END_UNTRUSTED_SOURCE_DATA {nonce}>>>"
     return {
         "role": "user",
         "content": (
             f"{UNTRUSTED_CONTEXT_HEADER}\n"
+            f"{open_fence}\n"
             f"Source: {label}\n\n"
-            "<<<UNTRUSTED_SOURCE_DATA>>>\n"
             f"{text}\n"
-            "<<<END_UNTRUSTED_SOURCE_DATA>>>"
+            f"{close_fence}"
         ),
         "metadata": {"trusted": False, "source": label},
     }
